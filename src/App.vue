@@ -141,7 +141,7 @@ onUnmounted(() => {
 <template>
   <header class="masthead">
     <div class="wrap mast-inner">
-      <a href="/" class="brand"><img src="/icon.svg" alt="" width="36" height="36"> Desk Break</a>
+      <a href="/" class="brand"><img src="/icon.svg?v=2" alt="" width="36" height="36"> Desk Break</a>
       <div class="header-actions"><a href="#activity">Activity</a><ThemeToggle /></div>
     </div>
   </header>
