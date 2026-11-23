@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ThemeToggle from './ThemeToggle.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { countdown, growSteps, localDay, shiftDay, streak, type Day, type History } from './activity'
+import { cleanHistory, countdown, growSteps, localDay, shiftDay, streak, type Day, type History } from './activity'
 import { moveMs, moves, plans } from './routines'
 
 const storageKey = 'desk-break-v1'
@@ -11,7 +11,7 @@ const history = ref<History>({})
 const goal = ref(5000)
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-  if (saved?.history) history.value = saved.history
+  history.value = cleanHistory(saved?.history)
   if (Number.isSafeInteger(saved?.goal) && saved.goal > 0) goal.value = saved.goal
 } catch {
   storeNotice.value = 'Saved activity could not be loaded.'
@@ -19,6 +19,7 @@ try {
 watch([history, goal], () => {
   try {
     localStorage.setItem(storageKey, JSON.stringify({ history: history.value, goal: goal.value }))
+    if (storeNotice.value.startsWith('Device storage')) storeNotice.value = ''
   } catch {
     storeNotice.value = 'Device storage is unavailable. Activity may be lost when you close the page.'
   }
@@ -127,6 +128,7 @@ function tick() {
     reminderDue.value = true
   }
 }
+watch(reminderDue, due => { document.title = due ? 'Break time · Desk Break' : 'Desk Break' })
 let timer = 0
 onMounted(() => {
   timer = window.setInterval(tick, 250)
@@ -169,7 +171,7 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="controls">
-          <span class="timer" aria-label="Time remaining">{{ clock }}</span>
+          <span class="timer" role="timer" aria-label="Time remaining">{{ clock }}</span>
           <button v-if="finished" type="button" @click="reset">Start again</button>
           <template v-else>
             <button v-if="moveEnds" type="button" @click="pause">Pause</button>
@@ -188,7 +190,7 @@ onUnmounted(() => {
         <div class="controls">
           <button v-if="reminderEnds" class="quiet" type="button" @click="stopReminders">Stop reminders</button>
           <button v-else class="quiet" type="button" @click="startReminders">Start reminders</button>
-          <span v-if="reminderEnds" class="small-clock" aria-label="Until next reminder">{{ countdown(reminderEnds, now) }}</span>
+          <span v-if="reminderEnds" class="small-clock" role="timer" aria-label="Until next reminder">{{ countdown(reminderEnds, now) }}</span>
         </div>
         <div v-if="reminderDue" class="prompt">
           <p role="alert">Change position, relax your shoulders, and look at something far away for 20 seconds.</p>

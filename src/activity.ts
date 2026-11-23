@@ -1,9 +1,22 @@
 export interface Day { routine: boolean; steps: number }
 export type History = Record<string, Day>
-const dayFormat = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' })
 
+// Read the date parts on every call so the key follows the device's current time zone.
 export function localDay(date = new Date()) {
-  return dayFormat.format(date)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+}
+
+// Keep only well-formed day entries from stored data so a bad record cannot break the page.
+export function cleanHistory(value: unknown): History {
+  const clean: History = {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return clean
+  for (const [key, entry] of Object.entries(value)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !entry || typeof entry !== 'object') continue
+    const { routine, steps } = entry as Partial<Day>
+    clean[key] = { routine: routine === true, steps: Number.isSafeInteger(steps) && steps! > 0 ? steps! : 0 }
+  }
+  return clean
 }
 
 export function shiftDay(day: string, amount: number) {
