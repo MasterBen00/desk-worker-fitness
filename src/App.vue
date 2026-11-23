@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemeToggle from './ThemeToggle.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { countdown, growSteps, localDay, shiftDay, streak, type Day, type History } from './activity'
 import { moveMs, moves, plans } from './routines'
@@ -139,7 +140,10 @@ onUnmounted(() => {
 
 <template>
   <header class="masthead">
-    <div class="wrap mast-inner"><a href="/" class="brand"><img src="/icon.svg" alt="" width="34" height="34"> Desk Break</a><a href="#activity">Activity</a></div>
+    <div class="wrap mast-inner">
+      <a href="/" class="brand"><img src="/icon.svg" alt="" width="36" height="36"> Desk Break</a>
+      <div class="header-actions"><a href="#activity">Activity</a><ThemeToggle /></div>
+    </div>
   </header>
   <main class="wrap">
     <h1>Move a little. <em>Feel better.</em></h1>
