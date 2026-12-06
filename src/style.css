@@ -52,6 +52,12 @@ input { width: 100%; min-width: 0; padding: 6px 10px; border: 1px solid var(--co
 .timer { min-width: 82px; min-height: 44px; display: grid; place-items: center; color: var(--cyan); border: 1px solid var(--control-line); border-radius: 10px; background: var(--surface-2); }
 .small-clock { color: var(--cyan); background: var(--surface-2); border: 1px solid var(--control-line); border-radius: 999px; padding: 7px 10px; }
 .footnote, .reminders .controls { margin-top: 14px; }
+.reminder-settings { margin-block: 12px 20px; }
+.reminder-settings input[type="number"] { display: block; width: 6rem; margin-top: 4px; }
+.reminder-checkbox { display: flex; align-items: center; gap: 8px; }
+.reminder-checkbox input { width: 1rem; min-height: auto; }
+.reminder-settings .controls { margin-block: 0 10px; }
+.reminder-settings input[type="time"] { display: block; margin-top: 4px; }
 .short { margin: 8px 0; }
 .prompt { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
 .prompt button { margin-top: 8px; }

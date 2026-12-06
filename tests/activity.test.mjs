@@ -17,6 +17,11 @@ test('timer rounds up and stops at zero', () => {
   assert.equal(countdown(2500, 1000), '00:02')
   assert.equal(countdown(1000, 2500), '00:00')
 })
+test('long reminder countdowns include hours and retain short timer formatting', () => {
+  assert.equal(countdown(3_599_000, 0), '59:59')
+  assert.equal(countdown(3_600_000, 0), '1:00:00')
+  assert.equal(countdown(90_061_000, 0), '25:01:01')
+})
 test('stored history keeps valid days and drops malformed entries', () => {
   assert.deepEqual(cleanHistory({
     '2026-01-01': { routine: true, steps: 40 },

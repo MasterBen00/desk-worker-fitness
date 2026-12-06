@@ -2,6 +2,7 @@
 import ThemeToggle from './ThemeToggle.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { cleanHistory, countdown, growSteps, localDay, shiftDay, streak, type Day, type History } from './activity'
+import { handleWake, nextBreak, readReminders, validSettings } from './reminders'
 import { moveMs, moves, plans } from './routines'
 
 const storageKey = 'desk-break-v1'
@@ -9,19 +10,21 @@ const blank: Day = { routine: false, steps: 0 }
 const storeNotice = ref('')
 const history = ref<History>({})
 const goal = ref(5000)
+const reminders = ref(readReminders(null))
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
   history.value = cleanHistory(saved?.history)
+  reminders.value = readReminders(saved?.reminders)
   if (Number.isSafeInteger(saved?.goal) && saved.goal > 0) goal.value = saved.goal
 } catch {
   storeNotice.value = 'Saved activity could not be loaded.'
 }
-watch([history, goal], () => {
+watch([history, goal, reminders], () => {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ history: history.value, goal: goal.value }))
+    localStorage.setItem(storageKey, JSON.stringify({ history: history.value, goal: goal.value, reminders: reminders.value }))
     if (storeNotice.value.startsWith('Device storage')) storeNotice.value = ''
   } catch {
-    storeNotice.value = 'Device storage is unavailable. Activity may be lost when you close the page.'
+    storeNotice.value = 'Device storage is unavailable. Activity and reminders may be lost when you close the page.'
   }
 }, { deep: true })
 
@@ -106,37 +109,63 @@ function reset() {
 watch(today, reset)
 const clock = computed(() => moveEnds.value ? countdown(moveEnds.value, now.value) : countdown(remaining.value, 0))
 
-const intervalMs = 60 * 60_000
-const reminderEnds = ref(0)
-const reminderDue = ref(false)
+const reminderDraft = ref({ ...reminders.value.settings })
+const reminderNotice = ref('')
+const reminderDue = computed(() => reminders.value.due)
+
+function saveReminders() {
+  const settings = { ...reminderDraft.value }
+  if (!validSettings(settings)) {
+    reminderNotice.value = 'Enter an interval of 1–240 minutes and work hours that are longer than the interval.'
+    return
+  }
+  const current = reminders.value
+  const changed = Object.keys(settings).some(key => {
+    const field = key as keyof typeof settings
+    return settings[field] !== current.settings[field]
+  })
+  if (changed) {
+    now.value = Date.now()
+    reminders.value = { settings, next: current.next ? nextBreak(now.value, settings) : 0, due: false }
+  }
+  reminderNotice.value = 'Reminder settings saved.'
+}
 function startReminders() {
   now.value = Date.now()
-  reminderEnds.value = now.value + intervalMs
-  reminderDue.value = false
+  const { settings } = reminders.value
+  reminders.value = { settings, next: nextBreak(now.value, settings), due: false }
 }
 function stopReminders() {
-  reminderEnds.value = 0
-  reminderDue.value = false
+  reminders.value = { ...reminders.value, next: 0, due: false }
+}
+function dismissReminder() {
+  const { settings, next } = reminders.value
+  now.value = Date.now()
+  reminders.value = { settings, next: next > now.value ? next : nextBreak(now.value, settings), due: false }
+}
+function snoozeReminder() {
+  const { settings } = reminders.value
+  now.value = Date.now()
+  reminders.value = { settings, next: nextBreak(now.value, settings, 5), due: false }
 }
 function tick() {
   const prior = today.value
   now.value = Date.now()
   if (prior === today.value && moveEnds.value && now.value >= moveEnds.value) advance()
-  if (reminderEnds.value && now.value >= reminderEnds.value) {
-    const elapsedIntervals = Math.floor((now.value - reminderEnds.value) / intervalMs) + 1
-    reminderEnds.value += elapsedIntervals * intervalMs
-    reminderDue.value = true
-  }
+  reminders.value = handleWake(reminders.value, now.value)
 }
-watch(reminderDue, due => { document.title = due ? 'Break time · Desk Break' : 'Desk Break' })
+watch(reminderDue, due => { document.title = due ? 'Break time · Desk Break' : 'Desk Break' }, { immediate: true })
 let timer = 0
 onMounted(() => {
+  tick()
   timer = window.setInterval(tick, 250)
   document.addEventListener('visibilitychange', tick)
+  window.addEventListener('focus', tick)
 })
 onUnmounted(() => {
   clearInterval(timer)
   document.removeEventListener('visibilitychange', tick)
+  window.removeEventListener('focus', tick)
 })
 </script>
 
@@ -184,17 +213,30 @@ onUnmounted(() => {
         <p class="meta footnote">Move within a comfortable range. Stop a movement if it hurts.</p>
       </section>
       <section class="panel reminders" aria-labelledby="reminder-title">
-        <h2 id="reminder-title">Hourly desk break</h2>
+        <h2 id="reminder-title">Desk break reminders</h2>
         <p class="short">A prompt to change posture and give your eyes a break.</p>
         <p class="meta">Keep this page open for reminders. A sleeping device or paused tab can delay them.</p>
+        <form class="reminder-settings" @submit.prevent="saveReminders">
+          <label>Break interval in minutes <input v-model.number="reminderDraft.interval" type="number" min="1" max="240" required></label>
+          <label class="reminder-checkbox"><input v-model="reminderDraft.workHours" type="checkbox"> Only during work hours</label>
+          <div v-if="reminderDraft.workHours" class="controls">
+            <label>Start <input v-model="reminderDraft.start" type="time" required></label>
+            <label>End <input v-model="reminderDraft.end" type="time" required></label>
+          </div>
+          <button class="quiet" type="submit">Save settings</button>
+          <p v-if="reminderNotice" class="meta" role="status">{{ reminderNotice }}</p>
+        </form>
         <div class="controls">
-          <button v-if="reminderEnds" class="quiet" type="button" @click="stopReminders">Stop reminders</button>
+          <button v-if="reminders.next" class="quiet" type="button" @click="stopReminders">Stop reminders</button>
           <button v-else class="quiet" type="button" @click="startReminders">Start reminders</button>
-          <span v-if="reminderEnds" class="small-clock" role="timer" aria-label="Until next reminder">{{ countdown(reminderEnds, now) }}</span>
+          <span v-if="reminders.next && !reminderDue" class="small-clock" role="timer" aria-label="Until next reminder">{{ countdown(reminders.next, now) }}</span>
         </div>
         <div v-if="reminderDue" class="prompt">
           <p role="alert">Change position, relax your shoulders, and look at something far away for 20 seconds.</p>
-          <button class="quiet" type="button" @click="reminderDue = false">Dismiss</button>
+          <div class="controls">
+            <button class="quiet" type="button" @click="snoozeReminder">Snooze 5 minutes</button>
+            <button class="quiet" type="button" @click="dismissReminder">Dismiss</button>
+          </div>
         </div>
       </section>
       <section id="activity" class="panel activity" aria-labelledby="activity-title">
