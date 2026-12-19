@@ -3,7 +3,7 @@ const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 
 export const defaultReminders = { interval: 60, workHours: false, start: '09:00', end: '17:00' }
 export type ReminderSettings = typeof defaultReminders
-type ReminderState = { settings: ReminderSettings; next: number; due: boolean }
+type ReminderState = { settings: ReminderSettings; next: number; due: boolean; pausedUntil?: number }
 
 function clockMinutes(time: string) {
   const [hours, minutes] = time.split(':').map(Number)
@@ -24,7 +24,8 @@ export function readReminders(value: unknown): ReminderState {
   const saved = value as Partial<ReminderState> | null
   const settings = validSettings(saved?.settings) ? saved.settings : defaultReminders
   const next = typeof saved?.next === 'number' && Number.isSafeInteger(saved.next) && saved.next > 0 ? saved.next : 0
-  return { settings, next, due: next > 0 && saved?.due === true }
+  const pausedUntil = next && saved?.pausedUntil === next ? next : undefined
+  return { settings, next, due: next > 0 && !pausedUntil && saved?.due === true, ...(pausedUntil ? { pausedUntil } : {}) }
 }
 
 function timeAt(now: number, dayOffset: number, time: string) {

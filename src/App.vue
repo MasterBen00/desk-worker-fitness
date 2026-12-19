@@ -112,6 +112,24 @@ const clock = computed(() => moveEnds.value ? countdown(moveEnds.value, now.valu
 const reminderDraft = ref({ ...reminders.value.settings })
 const reminderNotice = ref('')
 const reminderDue = computed(() => reminders.value.due)
+const meetingEnd = ref('')
+const meetingInputVisible = ref(false)
+
+function pauseForMeeting() {
+  const end = new Date(meetingEnd.value).getTime()
+  if (!Number.isFinite(end) || end <= Date.now()) {
+    reminderNotice.value = 'Choose a meeting end time in the future.'
+    return
+  }
+  reminders.value = { ...reminders.value, next: end, pausedUntil: end, due: false }
+  meetingInputVisible.value = false
+  reminderNotice.value = ''
+}
+
+function resumeReminders() {
+  startReminders()
+  reminderNotice.value = ''
+}
 
 function saveReminders() {
   const settings = { ...reminderDraft.value }
@@ -126,7 +144,7 @@ function saveReminders() {
   })
   if (changed) {
     now.value = Date.now()
-    reminders.value = { settings, next: current.next ? nextBreak(now.value, settings) : 0, due: false }
+    reminders.value = { settings, next: current.pausedUntil ?? (current.next ? nextBreak(now.value, settings) : 0), due: false, pausedUntil: current.pausedUntil }
   }
   reminderNotice.value = 'Reminder settings saved.'
 }
@@ -136,7 +154,8 @@ function startReminders() {
   reminders.value = { settings, next: nextBreak(now.value, settings), due: false }
 }
 function stopReminders() {
-  reminders.value = { ...reminders.value, next: 0, due: false }
+  reminders.value = { ...reminders.value, next: 0, due: false, pausedUntil: undefined }
+  meetingInputVisible.value = false
 }
 function dismissReminder() {
   const { settings, next } = reminders.value
@@ -231,6 +250,16 @@ onUnmounted(() => {
           <button v-else class="quiet" type="button" @click="startReminders">Start reminders</button>
           <span v-if="reminders.next && !reminderDue" class="small-clock" role="timer" aria-label="Until next reminder">{{ countdown(reminders.next, now) }}</span>
         </div>
+        <div v-if="reminders.pausedUntil" class="controls">
+          <p role="status">Paused until {{ new Date(reminders.pausedUntil).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) }}</p>
+          <button class="quiet" type="button" @click="resumeReminders">Resume reminders</button>
+        </div>
+        <button v-else-if="reminders.next && !meetingInputVisible" class="quiet" type="button" @click="meetingInputVisible = true">Pause until meeting ends</button>
+        <form v-if="meetingInputVisible" class="controls" @submit.prevent="pauseForMeeting">
+          <label>Meeting end <input v-model="meetingEnd" type="datetime-local" required></label>
+          <button class="quiet" type="submit">Pause reminders</button>
+          <button class="quiet" type="button" @click="meetingInputVisible = false">Cancel</button>
+        </form>
         <div v-if="reminderDue" class="prompt">
           <p role="alert">Change position, relax your shoulders, and look at something far away for 20 seconds.</p>
           <div class="controls">
