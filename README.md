@@ -4,6 +4,8 @@ Open **Daily stretch** for a three-move routine. Start or pause each 30-second m
 
 **Hourly desk break** starts a repeating one-hour timer for posture changes and a distance-looking break. Keep the page open. Browser throttling or device sleep can delay the prompt. Stop the timer at any time. Use **Today’s steps** to add steps manually and set your own goal. Steps and stretch history follow the device's local dates and stay in this browser's storage. The streak counts completed stretch days.
 
+**Browser notifications** are off until you select **Turn on notifications**. They work only while the page is open and send one notification per break, including after sleep. A meeting pause holds them back until it ends. Browsers that require a service worker for notifications, such as Chrome on Android, are reported as unsupported.
+
 Gentle movement references include the [NHS flexibility guide](https://www.nhs.uk/live-well/exercise/flexibility-exercises/) and [NHS sitting exercises](https://www.nhs.uk/live-well/exercise/sitting-exercises/). The short distance-looking break draws on [AAO guidance](https://www.aao.org/eye-health/tips-prevention/what-is-eye-strain). The in-app prompt cadence is one hour.
 
 ## Run and deploy

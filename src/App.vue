@@ -2,6 +2,7 @@
 import ThemeToggle from './ThemeToggle.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { cleanHistory, countdown, growSteps, localDay, shiftDay, streak, type Day, type History } from './activity'
+import { breakBegan, breakTag, notifyStatus, sendNotification } from './notifications'
 import { handleWake, nextBreak, readReminders, validSettings } from './reminders'
 import { moveMs, moves, plans } from './routines'
 
@@ -11,17 +12,19 @@ const storeNotice = ref('')
 const history = ref<History>({})
 const goal = ref(5000)
 const reminders = ref(readReminders(null))
+const notifyWanted = ref(false)
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
   history.value = cleanHistory(saved?.history)
   reminders.value = readReminders(saved?.reminders)
+  notifyWanted.value = saved?.notify === true
   if (Number.isSafeInteger(saved?.goal) && saved.goal > 0) goal.value = saved.goal
 } catch {
   storeNotice.value = 'Saved activity could not be loaded.'
 }
-watch([history, goal, reminders], () => {
+watch([history, goal, reminders, notifyWanted], () => {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ history: history.value, goal: goal.value, reminders: reminders.value }))
+    localStorage.setItem(storageKey, JSON.stringify({ history: history.value, goal: goal.value, reminders: reminders.value, notify: notifyWanted.value }))
     if (storeNotice.value.startsWith('Device storage')) storeNotice.value = ''
   } catch {
     storeNotice.value = 'Device storage is unavailable. Activity and reminders may be lost when you close the page.'
@@ -167,11 +170,45 @@ function snoozeReminder() {
   now.value = Date.now()
   reminders.value = { settings, next: nextBreak(now.value, settings, 5), due: false }
 }
+const notificationApi = 'Notification' in window ? window.Notification : undefined
+const permission = ref<string | undefined>(notificationApi?.permission)
+const notifyFailed = ref(false)
+const notify = computed(() => notifyStatus(notifyFailed.value ? undefined : permission.value, notifyWanted.value))
+let shownBreak: Notification | null = null
+
+async function enableNotifications() {
+  if (!notificationApi) return
+  try {
+    permission.value = await notificationApi.requestPermission()
+  } catch {
+    permission.value = notificationApi.permission
+  }
+  if (permission.value !== 'granted') return
+  // Sending one now shows whether this browser can deliver them at all.
+  notifyFailed.value = !sendNotification(notificationApi, 'Break notifications are on', 'Keep Desk Break open to get them.', 'desk-break-on')
+  notifyWanted.value = !notifyFailed.value
+}
+function notifyBreak(tag: string) {
+  shownBreak = sendNotification(notificationApi, 'Time for a desk break', 'Change position and look at something far away for 20 seconds.', tag)
+  if (shownBreak) shownBreak.onclick = () => {
+    window.focus()
+    shownBreak?.close()
+  }
+}
+watch(reminderDue, due => {
+  if (due) return
+  shownBreak?.close()
+  shownBreak = null
+})
 function tick() {
   const prior = today.value
   now.value = Date.now()
   if (prior === today.value && moveEnds.value && now.value >= moveEnds.value) advance()
-  reminders.value = handleWake(reminders.value, now.value)
+  permission.value = notificationApi?.permission
+  const before = reminders.value
+  reminders.value = handleWake(before, now.value)
+  // A break that came due before the page opened is already shown on the page.
+  if (timer && notify.value === 'on' && breakBegan(before, reminders.value)) notifyBreak(breakTag(before))
 }
 watch(reminderDue, due => { document.title = due ? 'Break time · Desk Break' : 'Desk Break' }, { immediate: true })
 let timer = 0
@@ -260,6 +297,17 @@ onUnmounted(() => {
           <button class="quiet" type="submit">Pause reminders</button>
           <button class="quiet" type="button" @click="meetingInputVisible = false">Cancel</button>
         </form>
+        <div class="notify">
+          <h3>Browser notifications</h3>
+          <p v-if="notify === 'unsupported'" class="meta" role="status">This browser can’t show notifications from this page. Reminders still appear here.</p>
+          <p v-else-if="notify === 'blocked'" class="meta" role="status">Notifications are blocked for this site. Allow them in your browser’s site settings to use them. Reminders still appear here.</p>
+          <template v-else>
+            <p class="meta">Get one notification when a break is due. This works only while this page is open.</p>
+            <button v-if="notify === 'on'" class="quiet" type="button" @click="notifyWanted = false">Turn off notifications</button>
+            <button v-else class="quiet" type="button" @click="enableNotifications">Turn on notifications</button>
+            <span class="sr-only" role="status">{{ notify === 'on' ? 'Notifications are on.' : '' }}</span>
+          </template>
+        </div>
         <div v-if="reminderDue" class="prompt">
           <p role="alert">Change position, relax your shoulders, and look at something far away for 20 seconds.</p>
           <div class="controls">

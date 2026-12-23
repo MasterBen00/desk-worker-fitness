@@ -61,6 +61,9 @@ input { width: 100%; min-width: 0; padding: 6px 10px; border: 1px solid var(--co
 .short { margin: 8px 0; }
 .prompt { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
 .prompt button { margin-top: 8px; }
+.notify { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.notify h3 { font: 650 .9rem/1.4 var(--font-ui); letter-spacing: normal; margin: 0 0 4px; }
+.notify button { margin-top: 8px; }
 .week { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .week li { display: grid; place-items: center; padding: 7px 2px; border-radius: 8px; min-width: 0; background: var(--surface-2); font-size: clamp(.7rem, 2vw, .9rem); border: 1px solid transparent; }
 .week li.done { color: var(--success); background: var(--success-soft); }
