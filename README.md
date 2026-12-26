@@ -13,3 +13,7 @@ Gentle movement references include the [NHS flexibility guide](https://www.nhs.u
 From this directory with Node 22.12+ (Node 24 recommended), run `npm ci` and `npm run dev`. Run `npm test` for calendar and timer logic or `npm run build` followed by `npm run preview` for a production preview.
 
 Run `npx wrangler login` to authenticate, then run `npm run deploy`. The [Workers Static Assets configuration](https://developers.cloudflare.com/workers/static-assets/) publishes only `dist/` under the configured Worker name. Change the name in `wrangler.jsonc` if it is already taken in your account.
+
+## Licence
+
+The code is open source under the [MIT licence](LICENSE).
